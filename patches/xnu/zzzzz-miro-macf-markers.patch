@@ -1,0 +1,22 @@
+--- a/security/mac_base.c
++++ b/security/mac_base.c
+@@ -371,8 +371,17 @@
+ 	 * kernel startup.
+ 	 */
+ 
+-	if (load_security_extensions_function) {
+-		load_security_extensions_function();
++	{
++		extern void boot_progress_log(const char *);
++		boot_progress_log("MIRO8: 1 mac_policy_initmach enter");
++		if (load_security_extensions_function) {
++			boot_progress_log("MIRO8: 2 security_extensions ENTER");
++			load_security_extensions_function();
++			boot_progress_log("MIRO8: 3 security_extensions DONE");
++		} else {
++			boot_progress_log("MIRO8: 2 security_extensions NONE");
++		}
++		boot_progress_log("MIRO8: 4 mac_policy_initmach exit");
+ 	}
+ 	mac_late = 1;
+ }

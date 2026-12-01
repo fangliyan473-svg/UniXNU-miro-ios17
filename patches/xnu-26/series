@@ -1,0 +1,31 @@
+# miro patch series for xnu-12377.121.6 (iOS 26.5.2 / 23F84).
+# Applied after arch:patches/xnu/series (arm64e, 64 entries).
+# The first three replace the upstream soc/os stage entries so the whole
+# chain stays in one ordered list; see README.md.
+arch:../../../patches/xnu/sheng-platform-power.patch
+soc-sm8750-smp.patch
+os-boot-progress.patch
+pagani-bootstrap.patch
+zzzz-boot-progress-panic-output.patch
+zzzz-early-boot-progress.patch
+zzzzz-root-panic-progress.patch
+zzzzzz-vm-bootstrap-progress.patch
+zzzzzzz-early-framebuffer-page-tables.patch
+ticket-lock-diagnostics.patch
+zzzzzzzz-early-irq-null-guard.patch
+zzzzz-miro-kern-exec-instrumentation.patch
+zzzzz-miro-printf-log-ring.patch
+zzzzz-miro-early-log.patch
+zzzzz-miro-iokit-markers.patch
+zzzzz-miro-early-log-at-spllo.patch
+zzzzz-miro-macf-markers.patch
+zzzzz-miro-startup-milestones.patch
+zzzzz-miro-trustcache-markers.patch
+zzzzz-miro-secext-skip-amfi.patch
+zzzzz-miro-selector-trace.patch
+zzzzzzzzz-non-apple-ptrauth-null-values.patch
+zzzzzzzzz-non-apple-ptrauth-builtins.patch
+zzzzzzzzz-vm-unix-unsafe-types.patch
+miro-source-storage-runtime.patch
+miro-pgo-stubs.patch
+miro-kern-exec-dirent.patch

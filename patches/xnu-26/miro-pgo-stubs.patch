@@ -1,0 +1,35 @@
+Subject: [PATCH] miro: weak stubs for the compiler profile runtime hooks OSKext always calls
+
+xnu-12377 OSKextGrabPgoData calls the compiler-rt profiling entry points unconditionally. This
+kernel is not instrumented and the iOS toolchain has no profile runtime, so the two symbols are
+defined as weak stubs that report an empty profile.
+
+--- a/libkern/c++/OSKext.cpp
++++ b/libkern/c++/OSKext.cpp
+@@ -11181,6 +11181,26 @@
+ 	const char *NamesEnd);
+ }
+ 
++/*
++ * miro: this kernel is not built with instrumentation and the iOS toolchain carries no compiler
++ * profile runtime, but OSKextGrabPgoData always calls the two entry points below. Weak stubs keep
++ * the link closed; collected PGO data is an empty profile.
++ */
++extern "C" __attribute__((weak)) uint64_t
++__llvm_profile_get_size_for_buffer_internal(const char *, const char *, const char *, const char *,
++    const char *, const char *, const char *, const char *, const char *, const char *,
++    const char *, const char *)
++{
++	return 0;
++}
++
++extern "C" __attribute__((weak)) int
++__llvm_profile_write_buffer_internal(char *, const char *, const char *, const char *, const char *,
++    const char *, const char *, const char *, const char *)
++{
++	return -1;
++}
++
+ static
+ void
+ OSKextPgoMetadataPut(char *pBuffer,

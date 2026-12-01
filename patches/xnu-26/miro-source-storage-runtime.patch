@@ -1,0 +1,20 @@
+Subject: [PATCH] miro: call the optional source storage runtime after vfsinit()
+
+The source IOBlockStorageDevice adapter cannot register its metaclass before the original
+IOStorageFamily is loadable, so it hooks bsd_init right after vfsinit(). The symbol stays a
+weak import: a board that does not build the source storage archive links and boots as before.
+
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -799,6 +799,11 @@
+ 	/* Initialize the file systems. */
+ 	bsd_init_kprintf("calling vfsinit\n");
+ 	vfsinit();
++	/* miro: the optional source storage runtime registers after the IOKit bootstrap. */
++	extern void native_source_storage_start(void) __attribute__((weak_import));
++	if (&native_source_storage_start) {
++		native_source_storage_start();
++	}
+ #if DEVELOPMENT || DEBUG
+ 	native_apfs_load_probe();
+ 	native_mobile_graphics_load_probe();

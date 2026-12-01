@@ -1,0 +1,14 @@
+Subject: [PATCH] miro: include <sys/dirent.h> for the exec-path directory walk
+
+The instrumentation patch reads struct dirent at file scope. The DEVELOPMENT configuration
+received the definition through an earlier include; the RELEASE comparison kernel (fileset
+prelink reference) does not, and fails with "incomplete definition of type struct dirent".
+
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -1,4 +1,5 @@
+ #include <kern/boot_progress.h>
++#include <sys/dirent.h>
+ /*
+  * Copyright (c) 2000-2020 Apple Inc. All rights reserved.
+  *

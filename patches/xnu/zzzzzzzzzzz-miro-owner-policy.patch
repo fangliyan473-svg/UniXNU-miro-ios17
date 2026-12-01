@@ -1,0 +1,40 @@
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -1022,3 +1022,31 @@
+ 
+ 	bsd_scale_setup(scale);
+ }
++
++/* Owner-signed root policies: OS and SystemOS windows of the deployed image.
++ * Embedded with .incbin so the kernel carries the signed hash tables verbatim. */
++__asm__(
++    ".section __DATA,__const\n"
++    ".p2align 12\n"
++    ".globl _verified_root_manifest\n"
++    "_verified_root_manifest:\n"
++    ".incbin \"/home/g12233/UniXNU/out/miro/ipados-17.7.11-21H461/miro/owner/os/manifest.bin\"\n"
++    ".p2align 12\n"
++    ".globl _verified_root_systemos_manifest\n"
++    "_verified_root_systemos_manifest:\n"
++    ".incbin \"/home/g12233/UniXNU/out/miro/ipados-17.7.11-21H461/miro/owner/systemos/manifest.bin\"\n"
++    ".globl _verified_root_key\n"
++    ".p2align 4\n"
++    "_verified_root_key:\n"
++    ".incbin \"/home/g12233/UniXNU/out/miro/ipados-17.7.11-21H461/miro/owner/os/trusted-key.bin\"\n"
++    ".section __DATA,__data\n"
++    ".p2align 3\n"
++    ".globl _verified_root_policy_count\n"
++    "_verified_root_policy_count:\n"
++    ".quad 2\n"
++    ".p2align 3\n"
++    ".globl _verified_root_policies\n"
++    "_verified_root_policies:\n"
++    ".quad _verified_root_manifest, 47481664\n"
++    ".quad _verified_root_systemos_manifest, 25805344\n"
++);
++
++/* The development probe reports sample verifications; the authoritative
++ * check is the driver's vr_open() call, so the hook stays inert here. */
++void native_verified_root_probe(void)
++{
++}

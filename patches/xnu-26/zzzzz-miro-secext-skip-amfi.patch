@@ -1,0 +1,14 @@
+diff --git a/libsa/bootstrap.cpp b/libsa/bootstrap.cpp
+index f0f770a..9320bf8 100644
+--- a/libsa/bootstrap.cpp
++++ b/libsa/bootstrap.cpp
+@@ -530,6 +530,9 @@ KLDBootstrap::loadSecurityExtensions(void)
+ 
+ 	while ((bundleID = OSDynamicCast(OSString, keyIterator->getNextObject()))) {
+ 		const char * bundle_id = bundleID->getCStringNoCopy();
++		if (bundle_id && strcmp(bundle_id, "com.apple.driver.AppleMobileFileIntegrity") == 0) {
++			continue; /* miro v16: is AMFI's start the hang? */
++		}
+ 
+ 		/* Skip extensions whose bundle IDs don't start with "com.apple.".
+ 		 */

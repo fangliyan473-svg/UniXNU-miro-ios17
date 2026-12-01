@@ -1,0 +1,187 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -7230,8 +7230,12 @@
+ volatile int native_gpu_addon2_stage = 0;
+ volatile int native_gpu_addon2_status = -1;
+ volatile int native_gpu_addon3_stage = 0;
+ volatile int native_gpu_addon3_status = -1;
++volatile int native_gpu_addon4_stage = 0;
++volatile int native_gpu_addon4_status = -1;
++volatile int native_gpu_addon5_stage = 0;
++volatile int native_gpu_addon5_status = -1;
+ static void
+ native_gpu_addon_mount(proc_t p, user_addr_t scratch, user_addr_t offset, const char *source, size_t source_size,
+     const char *point, size_t point_size, const char *visible, const char *own, volatile int *stage, volatile int *status)
+ {
+@@ -7658,13 +7662,50 @@
+ 	}
+ 	(void)native_gpu_addon_write(marker, (const uint8_t *)"1\n", 2, 0644, ctx);
+ 	native_ls_store_status = removed;
+ }
++/* phone-owned writes begin */
++static int
++native_phone_write_owned(const char *path, const char *data, uint64_t size, uint32_t mode, uint32_t uid, uint32_t gid, vfs_context_t ctx)
++{
++	vnode_t vp = NULLVP;
++	int error = vnode_open(path, O_CREAT | O_TRUNC | FWRITE | O_NOFOLLOW, mode, 0, &vp, ctx);
++	if (error) {
++		return error;
++	}
++	int resid = 0;
++	error = vn_rdwr(UIO_WRITE, vp, (caddr_t)(uintptr_t)data, (int)size, 0, UIO_SYSSPACE, IO_NOAUTH | IO_UNIT,
++	    vfs_context_ucred(ctx), &resid, vfs_context_proc(ctx));
++	if (!error && resid) {
++		error = EIO;
++	}
++	if (!error) {
++		struct vnode_attr va;
++		VATTR_INIT(&va);
++		VATTR_SET(&va, va_mode, mode);
++		VATTR_SET(&va, va_uid, uid);
++		VATTR_SET(&va, va_gid, gid);
++		error = vnode_setattr(vp, &va, ctx);
++	}
++	if (!error) {
++		error = VNOP_FSYNC(vp, MNT_WAIT, ctx);
++	}
++	int close_error = vnode_close(vp, FWRITE, ctx);
++	return error ? error : close_error;
++}
++/* phone-owned writes end */
+ static void
+ native_gpu_addon_prepare(proc_t p, user_addr_t scratch)
+ {
+ 	uint32_t enabled = 0;
+-	if (!PE_parse_boot_argn("sheng-gpu-addon", &enabled, sizeof(enabled)) || enabled != 1) {
++	{
++		extern void miro_log_append(const char *);
++		char l2[64];
++		int parsed = PE_parse_boot_argn("sheng-gpu-addon", &enabled, sizeof(enabled));
++		snprintf(l2, sizeof(l2), "GA en=%u parsed=%d", enabled, parsed);
++		miro_log_append(l2);
++	}
++	if (enabled != 1) {
+ 		return;
+ 	}
+ 	native_gpu_addon_install(p, scratch);
+ 	static const char extensions_source[] = "/private/var/ngpu/addons", extensions_point[] = "/System/Library/Extensions";
+@@ -7685,8 +7726,89 @@
+ 	    "/Library/Wallpaper/Collections/iPadOS_17~ipad.wallpaperCollection/Wallpapers/7570.iPadOS_17_Flat-1024w-1366h@2x~ipad.wallpaper/"
+ 	    "7570.iPadOS_17_Flat_Background-1024w-1366h@2x~ipad.ca/assets/J120.HEIC",
+ 	    "/Library/Wallpaper/Collections/iPadOS_17~ipad.wallpaperCollection/Wallpapers/7570.iPadOS_17_Flat-1024w-1366h@2x~ipad.wallpaper/"
+ 	    "7570.iPadOS_17_Flat_Background-1024w-1366h@2x~ipad.ca/J120.png", &native_gpu_addon3_stage, &native_gpu_addon3_status);
++	/* Phone identity on an iPadOS root: the root volume carries only ~ipad resources. WallpaperKit
++	 * throws NSInvalidArgumentException when the collection manifest has no ~iphone variant, which is
++	 * the CollectionsPoster abort loop, and TextInputUI reads KBLayouts_iPhone.dat, so Setup's
++	 * language step fails without it. Both directories are seed data taken from an iPhone 17.7 root.
++	 * Boot argument sheng-phone-views is a mask because a union over /Library/Wallpaper/Collections
++	 * turned the phone desktop black: 1 the wallpaper manifest, 2 the keyboard layouts, 3 both. */
++	{
++		uint32_t views = 0;
++		(void)PE_parse_boot_argn("sheng-phone-views", &views, sizeof(views));
++		if (views & 1) {
++			static const char collections_source[] = "/private/var/ngpu/wallpaper-plists",
++			    collections_point[] = "/Library/Wallpaper/Collections";
++			native_gpu_addon_mount(p, scratch, 0xa00, collections_source, sizeof(collections_source),
++			    collections_point, sizeof(collections_point),
++			    "/Library/Wallpaper/Collections/iPadOS_17~ipad.wallpaperCollection",
++			    "/Library/Wallpaper/Collections/Collections~iphone.plist",
++			    &native_gpu_addon4_stage, &native_gpu_addon4_status);
++		}
++		if (views & 2) {
++			static const char layouts_source[] = "/private/var/ngpu/textinputui-layouts",
++			    layouts_point[] = "/System/Library/PrivateFrameworks/TextInputUI.framework";
++			native_gpu_addon_mount(p, scratch, 0xb00, layouts_source, sizeof(layouts_source),
++			    layouts_point, sizeof(layouts_point),
++			    "/System/Library/PrivateFrameworks/TextInputUI.framework/Info.plist",
++			    "/System/Library/PrivateFrameworks/TextInputUI.framework/KBLayouts_iPhone.dat",
++			    &native_gpu_addon5_stage, &native_gpu_addon5_status);
++		}
++		{
++			extern void miro_log_append(const char *);
++			char line[96];
++			snprintf(line, sizeof(line), "phone views v=%u w=%d/%d k=%d/%d",
++			    views, native_gpu_addon4_stage, native_gpu_addon4_status,
++			    native_gpu_addon5_stage, native_gpu_addon5_status);
++			miro_log_append(line);
++		}
++	}
++	/* Phone-only data that cannot come from the seed. Two things: the launchd disabled policy, because the seed turns
++	 * iconservicesagent off and the home screen then falls back to the grid placeholders; and Setup's own preference file,
++	 * because one visit to the assistant rewrites it as unfinished and every later boot opens the assistant again. The seed
++	 * already carries SetupDone, but only until the assistant is opened once, so the answer is restamped every boot.
++	 * Ownership matters more than content here: cfprefsd opens a preference file read-write as mobile and treats one owned
++	 * by anybody else as absent, which is why the first seed fix had no effect at all. Boot argument sheng-phone-views bit
++	 * 2 (value 4) enables both writes. */
++	{
++		uint32_t prefs = 0;
++		(void)PE_parse_boot_argn("sheng-phone-views", &prefs, sizeof(prefs));
++		if (prefs & 4) {
++			static const char policy[] =
++			    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
++			    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
++			    "<plist version=\"1.0\">\n<dict>\n"
++			    "\t<key>com.apple.CommCenter</key>\n\t<true/>\n"
++			    "\t<key>com.apple.PerfPowerServices</key>\n\t<true/>\n"
++			    "\t<key>com.apple.bluetoothd</key>\n\t<true/>\n"
++			    "\t<key>com.apple.iconservices.iconservicesagent</key>\n\t<false/>\n"
++			    "\t<key>com.apple.identityservicesd</key>\n\t<true/>\n"
++			    "\t<key>com.apple.iomfb_fdr_loader</key>\n\t<true/>\n"
++			    "\t<key>com.apple.locationd</key>\n\t<true/>\n"
++			    "\t<key>com.apple.watchdogd</key>\n\t<true/>\n"
++			    "</dict>\n</plist>\n";
++			static const char buddy[] =
++			    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
++			    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
++			    "<plist version=\"1.0\">\n<dict>\n"
++			    "\t<key>SetupDone</key>\n\t<true/>\n"
++			    "\t<key>SetupFinishedAllSteps</key>\n\t<true/>\n"
++			    "\t<key>SetupVersion</key>\n\t<integer>11</integer>\n"
++			    "\t<key>LastBuddyLanguage</key>\n\t<string>zh-Hans-CN</string>\n"
++			    "\t<key>LastBuddyLocale</key>\n\t<string>zh_CN</string>\n"
++			    "</dict>\n</plist>\n";
++			vfs_context_t ctx = vfs_context_current();
++			int policy_status = native_phone_write_owned("/private/var/db/com.apple.xpc.launchd/disabled.plist", policy,
++			    sizeof(policy) - 1, 0644, 0, 0, ctx);
++			int buddy_status = native_phone_write_owned(
++			    "/private/var/mobile/Library/Preferences/com.apple.purplebuddy.plist", buddy, sizeof(buddy) - 1, 0600, 501, 501, ctx);
++			extern void miro_log_append(const char *);
++			char line[96];
++			snprintf(line, sizeof(line), "phone prefs %d %d", policy_status, buddy_status);
++			miro_log_append(line);
++		}
++	}
+ 	native_cryptex_os_view(p, scratch);
+ 	native_gestalt_cache_drop(p, scratch);
+ 	native_ls_store_drop(p, scratch);
+ }
+@@ -8002,8 +8124,14 @@
+ 
+ 
+ native_owner_data_prepare(proc_t p, user_addr_t scratch)
+ {
++	{
++		extern void miro_log_append(const char *);
++		char l0[32];
++		snprintf(l0, sizeof(l0), "OD enter %d", native_owner_data_stage);
++		miro_log_append(l0);
++	}
+ 	uint64_t base = 0, size = 0;
+ 	dev_t device = NODEV;
+ 	int error = EINVAL;
+ 	vnode_t data_root = NULLVP;
+@@ -8059,8 +8187,14 @@
+ 	    strcmp(vfs_statfs(data_mount)->f_fstypename, "apfs")) error = EINVAL;
+ 	if (!error) native_owner_data_stage = 4;
+ 	if (!error) { extern void miro_csdb_check(void); miro_csdb_check(); }
+ 	if (!error) { extern void miro_crash_dump_start(void); miro_crash_dump_start(); }
++	{
++		extern void miro_log_append(const char *);
++		char l1[64];
++		snprintf(l1, sizeof(l1), "OD st=%d err=%d", native_owner_data_stage, error);
++		miro_log_append(l1);
++	}
+ 	if (!error) native_gpu_addon_prepare(p, scratch);
+ 	if (!error) native_staged_apps_prepare(p, scratch, data_mount);
+ if (!error) { extern void native_seed_userland(proc_t, user_addr_t);
+     native_seed_userland(p, scratch); }

@@ -1,0 +1,17 @@
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -755,10 +755,14 @@
+ 	kernel_bootstrap_log("trust_cache_init");
+ 
+ 	/* Initialize the runtime for the trust cache interface */
++	kernel_bootstrap_log("MIRO10: tc_runtime enter");
+ 	trust_cache_runtime_init();
++	kernel_bootstrap_log("MIRO10: tc_runtime done");
+ 
+ 	/* Load the static and engineering trust caches */
++	kernel_bootstrap_log("MIRO10: tc_static enter");
+ 	load_static_trust_cache();
++	kernel_bootstrap_log("MIRO10: tc_static done");
+ #endif
+ 
+ 	kernel_startup_initialize_upto(STARTUP_SUB_LOCKDOWN);

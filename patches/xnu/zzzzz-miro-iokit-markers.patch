@@ -1,0 +1,26 @@
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -698,6 +698,7 @@
+ #ifdef  IOKIT
+ 	kernel_bootstrap_log("PE_init_iokit");
+ 	PE_init_iokit();
++	kernel_bootstrap_log("MIRO: PE_init_iokit RETURNED");
+ #endif
+ 
+ 	assert(ml_get_interrupts_enabled() == FALSE);
+@@ -713,6 +714,7 @@
+ 	ml_spin_debug_clear_self();
+ #endif
+ 	(void) spllo();         /* Allow interruptions */
++	kernel_bootstrap_log("MIRO: spllo RETURNED");
+ 
+ 	/*
+ 	 * This will start displaying progress to the user, start as early as possible
+@@ -815,6 +817,7 @@
+ 	 *	Start the user bootstrap.
+ 	 */
+ #ifdef  MACH_BSD
++	kernel_bootstrap_log("MIRO: bsd_init ENTER");
+ 	bsd_init();
+ #endif
+ 

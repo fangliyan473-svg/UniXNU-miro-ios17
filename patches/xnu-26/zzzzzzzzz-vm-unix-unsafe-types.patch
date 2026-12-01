@@ -1,0 +1,16 @@
+diff --git a/bsd/vm/vm_unix.c b/bsd/vm/vm_unix.c
+--- a/bsd/vm/vm_unix.c
++++ b/bsd/vm/vm_unix.c
+@@ -37,6 +37,12 @@
+  * is included in support of clause 2.2 (b) of the Apple Public License,
+  * Version 2.0.
+  */
++/* Darwin 26 keeps the VM address/size arguments in the "unsafe" wrapper types; this file
++ * is one of the units the build compiles with -DVM_UNSAFE_TYPES. */
++#if !defined(VM_UNSAFE_TYPES)
++#define VM_UNSAFE_TYPES 1
++#endif
++
+ #include <vm/vm_options.h>
+ 
+ #include <kern/task.h>

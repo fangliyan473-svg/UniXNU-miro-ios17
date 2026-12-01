@@ -1,0 +1,19 @@
+diff --git a/osfmk/kern/startup.c b/osfmk/kern/startup.c
+index 4ee7aaa..6d29f52 100644
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -822,6 +822,14 @@ kernel_bootstrap_thread(void)
+ 	(void) spllo();         /* Allow interruptions */
+ 	kernel_bootstrap_log("MIRO: spllo RETURNED");
+ 
++	/* miro: start the UFS console ring immediately, IOKit already owns the driver. */
++	{
++		extern void miro_log_ufs_open(void);
++		extern void miro_log_reader_start(void);
++		miro_log_ufs_open();
++		miro_log_reader_start();
++	}
++
+ 	/*
+ 	 * This will start displaying progress to the user, start as early as possible
+ 	 */

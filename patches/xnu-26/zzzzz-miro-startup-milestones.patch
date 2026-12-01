@@ -1,0 +1,15 @@
+diff --git a/pexpert/arm/pe_init.c b/pexpert/arm/pe_init.c
+index 70c5956..ef35632 100644
+--- a/pexpert/arm/pe_init.c
++++ b/pexpert/arm/pe_init.c
+@@ -417,6 +417,10 @@ PE_init_iokit(void)
+ void
+ PE_lockdown_iokit(void)
+ {
++	{
++		extern void boot_progress_log(const char *);
++		boot_progress_log("MIRO9: PE_lockdown_iokit enter");
++	}
+ 	/*
+ 	 * On arm/arm64 platforms, and especially those that employ KTRR/CTRR,
+ 	 * machine_lockdown() is treated as a hard security checkpoint, such that

@@ -1,0 +1,40 @@
+diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
+index 274f420..caf344e 100644
+--- a/osfmk/arm64/sleh.c
++++ b/osfmk/arm64/sleh.c
+@@ -3027,6 +3027,35 @@ sleh_irq(arm_saved_state_t *state)
+ 	PE_handle_ext_interrupt();
+ #else
+ 	/* Run the registered interrupt handler. */
++	/*
++	 * miro: ml_install_interrupt_handler() is only called by iokit's IOCPU
++	 * driver, so this pointer stays NULL until ArmCpu starts.
++	 *
++	 *  - dropping it leaves a level source asserted (boot stops advancing),
++	 *  - masking all IRQs breaks thread_block() (stops even earlier),
++	 * so acknowledge it and, for a PPI, silence the architected timers.
++	 * XNU reprograms them once its driver installs a real handler.
++	 */
++	if (cdp->interrupt_handler == NULL) {
++		static volatile unsigned early_irq_count;
++		uint64_t iar;
++		uint32_t id;
++		__asm__ volatile("mrs %0, ICC_IAR1_EL1" : "=r" (iar));
++		id = (uint32_t)(iar & 0xFFFFFFu);
++		if (id < 1020u) {
++			__asm__ volatile("msr ICC_EOIR1_EL1, %0" :: "r" (iar));
++		}
++		if ((id >= 16u) && (id < 32u)) {
++			__asm__ volatile("msr cntv_ctl_el0, xzr" ::: "memory");
++			__asm__ volatile("msr cntp_ctl_el0, xzr" ::: "memory");
++			__asm__ volatile("isb" ::: "memory");
++		}
++		if (++early_irq_count > 200000u) {
++			panic("miro: early irq storm id=%u", (unsigned)id);
++		}
++		sleh_interrupt_handler_epilogue();
++		return;
++	}
+ 	cdp->interrupt_handler(cdp->interrupt_target,
+ 	    cdp->interrupt_refCon,
+ 	    cdp->interrupt_nub,

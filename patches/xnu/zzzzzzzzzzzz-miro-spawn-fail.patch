@@ -1,0 +1,17 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -4409,6 +4409,14 @@
+ 
+ bad:
+ 
++	if (error != 0) {
++		extern void boot_progress_log(const char *);
++		char miro_spawn[96];
++		snprintf(miro_spawn, sizeof(miro_spawn), "spawnfail pid=%d err=%d name=%.12s",
++		    proc_getpid(p), error, (p != PROC_NULL) ? p->p_name : "?");
++		boot_progress_log(miro_spawn);
++	}
++
+ 	if (error == 0) {
+ 		/* reset delay idle sleep status if set */
+ #if CONFIG_DELAY_IDLE_SLEEP

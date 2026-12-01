@@ -1,0 +1,32 @@
+diff --git a/bsd/kern/kern_sig.c b/bsd/kern/kern_sig.c
+index 6f93e15..100bbad 100644
+--- a/bsd/kern/kern_sig.c
++++ b/bsd/kern/kern_sig.c
+@@ -2057,6 +2057,27 @@ psignal_internal(proc_t p, task_t task, thread_t thread, int flavor, int signum,
+ 		panic("psignal: bad signal number %d", signum);
+ 	}
+ 
++#if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS
++	{
++		extern void boot_progress_log(const char *);
++		static unsigned miro_sig_seen;
++		if ((p != PROC_NULL) && (p->p_name[0] != '\0') &&
++		    ((signum == SIGABRT) || (signum == SIGSEGV) || (signum == SIGKILL)) &&
++		    ((strcmp(p->p_name, "lsd") == 0) || (strcmp(p->p_name, "pkgd") == 0) ||
++		     (strcmp(p->p_name, "SpringBoard") == 0) || (strcmp(p->p_name, "backboardd") == 0)) &&
++		    (miro_sig_seen < 40)) {
++			proc_t from = current_proc();
++			char miro_line[128];
++			miro_sig_seen++;
++			snprintf(miro_line, sizeof(miro_line), "SIG %s[%d] signo=%d from %s[%d]",
++			    p->p_name, p->p_pid, signum,
++			    ((from != PROC_NULL) && (from->p_name[0] != '\0')) ? from->p_name : "kernel",
++			    (from != PROC_NULL) ? from->p_pid : -1);
++			boot_progress_log(miro_line);
++		}
++	}
++#endif
++
+ 	mask = sigmask(signum);
+ 	prop = sigprop[signum];
+ 

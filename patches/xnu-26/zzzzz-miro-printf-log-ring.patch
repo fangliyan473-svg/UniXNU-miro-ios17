@@ -1,0 +1,28 @@
+diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
+index e3dac73..274e7ef 100644
+--- a/osfmk/kern/printf.c
++++ b/osfmk/kern/printf.c
+@@ -868,10 +868,23 @@ conslog_putc(char c)
+ #endif
+ }
+ 
++#define MIRO_LOG_BYTES (512 * 1024)
++char miro_log_ring[MIRO_LOG_BYTES];
++volatile size_t miro_log_len;
++
+ void
+ cons_putc_locked(char c)
+ {
+ 	console_write_char(c);
++	{
++		extern char miro_log_ring[];
++		extern volatile size_t miro_log_len;
++		size_t at = miro_log_len;
++		if (at < MIRO_LOG_BYTES) {
++			miro_log_ring[at] = c;
++			miro_log_len = at + 1;
++		}
++	}
+ }
+ 
+ __printflike(1, 0)

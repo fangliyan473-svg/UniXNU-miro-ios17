@@ -1,0 +1,36 @@
+--- a/iokit/Kernel/IOUserClient.cpp
++++ b/iokit/Kernel/IOUserClient.cpp
+@@ -6506,11 +6506,33 @@
+ 	return err;
+ }
+ 
++extern "C" void miro_log_append(const char *);
++
+ IOReturn
+ IOUserClient::externalMethod( uint32_t selector, IOExternalMethodArguments * args,
+     IOExternalMethodDispatch * dispatch, OSObject * target, void * reference )
+ {
+ 	IOReturn    err;
++
++	/* miro-b3: selector -> dispatch entry -> serving function -> caller */
++	{
++		static uint32_t miro_sel_total = 0;
++		uint32_t miro_n = __atomic_fetch_add(&miro_sel_total, 1, __ATOMIC_RELAXED);
++
++		if ((miro_n < 400) || ((miro_n & 1023) == 0)) {
++			char miro_sel_line[96];
++			unsigned long long miro_fn = 0;
++
++			if (dispatch && (unsigned long long)(void *)dispatch >= 0xffff000000000000ULL &&
++			    dispatch->function && (unsigned long long)(void *)dispatch->function >= 0xffff000000000000ULL) {
++				miro_fn = (unsigned long long)(void *)dispatch->function;
++			}
++			snprintf(miro_sel_line, sizeof(miro_sel_line), "CMF %u %llx %llx %llx",
++			    (unsigned)selector, (unsigned long long)(void *)dispatch, miro_fn,
++			    (unsigned long long)__builtin_return_address(0));
++			miro_log_append(miro_sel_line);
++		}
++	}
+ 	IOService * object;
+ 	IOByteCount structureOutputSize;
+ 

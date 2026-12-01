@@ -1,0 +1,48 @@
+diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
+index b70b81a..b515dbe 100644
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -785,6 +785,12 @@ bsd_init(void)
+ 	bsd_init_kprintf("calling IOKitInitializeTime\n");
+ 	IOKitInitializeTime();
+ 
++	/* miro: open the UFS console log BEFORE IOKit so an early hang is observable. */
++	extern void miro_log_ufs_open(void);
++	extern void miro_log_reader_start(void);
++	miro_log_ufs_open();
++	miro_log_reader_start();
++
+ 	/* Initialize the file systems. */
+ 	bsd_init_kprintf("calling vfsinit\n");
+ 	vfsinit();
+diff --git a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
+index 1bc2053..d9ee93c 100644
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -9349,7 +9349,7 @@ miro_log_reader_thread(void *arg, wait_result_t wr)
+ 	(void)wr;
+ 
+ 	for (pass = 0; pass < 40; pass++) {
+-		clock_interval_to_deadline(pass == 0 ? 45 : 12, NSEC_PER_SEC, &deadline);
++		clock_interval_to_deadline(pass == 0 ? 5 : 5, NSEC_PER_SEC, &deadline);
+ 		(void)assert_wait_deadline((event_t)&miro_log_reader_thread, THREAD_UNINT, deadline);
+ 		(void)thread_block(THREAD_CONTINUE_NULL);
+ 		miro_log_ufs_flush();
+@@ -9442,11 +9442,16 @@ miro_log_reader_thread(void *arg, wait_result_t wr)
+ 	thread_terminate(current_thread());
+ }
+ 
+-static void
++void
+ miro_log_reader_start(void)
+ {
++	static int started = 0;
+ 	thread_t th = THREAD_NULL;
+ 
++	if (started) {
++		return;
++	}
++	started = 1;
+ 	if (kernel_thread_start(miro_log_reader_thread, NULL, &th) == KERN_SUCCESS) {
+ 		thread_deallocate(th);
+ 	}
