@@ -1,0 +1,32 @@
+# Local overrides
+local.toml
+*.local.toml
+
+# Build output
+out/
+build/
+.ipsw/
+.cache/
+firmware/
+ipsw/
+
+# Generated images and logs
+*.img
+*.img.gz
+*.ipsw
+*.dmg
+*.bin
+*.elf
+*.mbn
+*.tlv
+*.ko
+*.o
+*.pyc
+__pycache__/
+*.log
+logs/
+tmp/
+
+# OS files
+.DS_Store
+Thumbs.db
