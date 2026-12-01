@@ -1,0 +1,46 @@
+# Redmi K80 Pro (miro, SM8750) - iOS 17 bring-up record
+# Device: Redmi K80 Pro / miro / SM8750
+# OS profile: iPadOS 17.7.11 (21H461)
+# Scope: progress documentation only. Hardware inputs are read-only observations
+# from the owner's device; no complete build tree or proprietary firmware is included.
+
+schema_version = 2
+
+[board]
+name = "miro"
+soc = "SM8750"
+soc_source = "sm8750"
+os_profile = "ipados-17.7.11-21H461"
+kit = "miro"
+description = "Redmi K80 Pro (miro) iOS 17 bring-up; Wi-Fi WCN7850 Peach v2 (PCI 17cb:110e)"
+example = false
+
+[ipsw]
+product = "iPad7,1"
+version = "17.7.11"
+build = "21H461"
+device_class = "j120ap"
+fetch = ["AppleLogo", "KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache"]
+
+[kernel]
+defconfig = "miro_defconfig"
+
+[payload]
+volume = "MIROESP"
+timeout = 5
+kernel_args = [
+  "-v", "serial=0", "debug=0x14e", "cpus=4", "kt_fixed_zones=240",
+  "sheng-smp=1", "sheng-smp-gic=1", "armcpu-self-ipi=1", "sheng-pmgr=2",
+  "native-source-storage=1", "native-ufs-root=1", "native-ufs-diagnostics=1",
+  "sheng-data-persist=2", "offline-apfs-load=1", "sheng-vsync=60",
+  "sheng-fb-pitch=5760", "sheng-fb-geometry=1440x3200", "sheng-fb-wide=1",
+  "miro-probe=1", "sheng-vsync-fixed=1", "sheng-vsync-force=1",
+  "offline-mobile-graphics-load=1", "offline-key-events=1", "sheng-aks=1",
+  "pagani-buttons=1", "pagani-touch=1", "pagani-panel=1", "miro-gpu=1",
+  "pagani-gpu-pool=1024", "pagani-gpu-status=2", "pagani-gpu-irq=1",
+  "pagani-gpu-maxlevel=9", "pagani-cpufreq=2", "sheng-gpu-addon=1",
+  "sheng-phone-views=7", "sheng-fb-gpu=1", "sheng-fb-gpu-b3=1",
+  "sheng-fb-gpu-ms=200", "pagani-panel-dbg=6", "sheng-fb-curves=1",
+  "sheng-fb-softbl=1", "sheng-touch-bb=1", "pagani-wifi=3",
+  "pagani-wifi-delay=15000", "pagani-wifi-cesta=2", "panic_on_crash_disabled=1"
+]
