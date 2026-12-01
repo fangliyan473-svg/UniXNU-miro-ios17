@@ -4,11 +4,15 @@ Redmi K80 Pro (`miro`, SM8750) 的 iOS 17（iPadOS 17.7.11 / 21H461）移植进�
 
 ## 范围
 
-本仓库发布设备的**移植进度文档与结构化记录**，不包含：
+本仓库发布设备的**移植进度文档、结构化记录，以及可复现构建所需的设备层文件**。设备层文件取自设备所有者的 `miroboard-26` 工作树，包括板级配置、DTS、补丁序列、构建脚本、package 与 kits。
+
+不包含：
 
 - iOS IPSW、Apple 专有镜像或固件
 - 手机厂商固件（modem / Bluetooth / GPU / 相机）
-- 完整构建树、内核源码或预编译启动镜像
+- 完整构建树、XNU 内核源码或预编译启动镜像
+- 编译器生成的 `.o`、`.ko` 和目标文件
+- `drivers/` 下的 Wi-Fi 驱动源码与固件（体积 173 MB，属于 Pagani 驱动子模块，另行维护）
 
 文档中的硬件参数、日志与读数均来自设备所有者的真机观测，按原文记录，未做推断性补全。
 
@@ -28,8 +32,12 @@ Redmi K80 Pro (`miro`, SM8750) 的 iOS 17（iPadOS 17.7.11 / 21H461）移植进�
 
 ## 内容
 
-- `board.toml`：格式 2 设备配置
+- `board.toml`：格式 2 设备配置，取自 `miroboard-26`，OS profile 为 iOS 17
+- `board-26.toml`：iOS 26 骨架配置（`ipados-26.5.2-23F84`），与 iOS 17 并列，不参与本次设备页生成
 - `porting.toml`：格式 1 设备移植记录
+- `feeds.toml`、`unixnu.lock`：SoC feed `UniXNU-sm8750-common` @ `b79d675e…` 及固定版本
+- `configs/`、`dts/`、`patches/`、`scripts/`、`package/`、`kits/`：从 `miroboard-26` 复制的设备层构建文件（已排除备份、固件与编译产物）
+- `proprietary-files.txt`、`local.toml.example`：专有文件清单与本地覆盖样例
 - `docs/handover-2026-11-29.md`：Wi-Fi 交接文档，含扫描成功与关联成功（N1014）的证据
 - `docs/wifi-plan.md`：自动化与分阶段推进方案
 - `docs/gpu-conclusion-2026-11-16.md`：GPU 合成已跑通的配置与遗留问题

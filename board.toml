@@ -1,9 +1,3 @@
-# Redmi K80 Pro (miro, SM8750) - iOS 17 bring-up record
-# Device: Redmi K80 Pro / miro / SM8750
-# OS profile: iPadOS 17.7.11 (21H461)
-# Scope: progress documentation only. Hardware inputs are read-only observations
-# from the owner's device; no complete build tree or proprietary firmware is included.
-
 schema_version = 2
 
 [board]
@@ -11,36 +5,197 @@ name = "miro"
 soc = "SM8750"
 soc_source = "sm8750"
 os_profile = "ipados-17.7.11-21H461"
+description = "REDMI K80 Pro (miro, SM8750): XNU bring-up on iPadOS 17.7.11 (21H461). The iOS 26 skeleton is kept separately in board-26.toml."
 kit = "miro"
-description = "Redmi K80 Pro (miro) iOS 17 bring-up; Wi-Fi WCN7850 Peach v2 (PCI 17cb:110e)"
-example = false
 
 [ipsw]
-product = "iPad7,1"
-version = "17.7.11"
-build = "21H461"
-device_class = "j120ap"
-fetch = ["AppleLogo", "KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache"]
+fetch = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache"]
+
+# 23F84 kernelcache.release.ipad17, measured after extraction (22,579,323 B).
+[ipsw.sha256]
+
+[components]
+include = ["XnuPrelink", "SoftwareAES", "RamBlock", "ShengUfs", "VirtioMmioBlock", "DarwinBoot", "QcomGeniSpi"]
 
 [kernel]
+config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "os:configs/ipados.config"]
+# 26: the soc/os stage entries live inside patches/xnu-26/series so the whole
+# chain is one ordered list (see patches/xnu-26/README.md).
+patch_series = ["arch:patches/xnu/series", "soc:patches/xnu/series", "os:patches/xnu/series", "device:patches/xnu/series"]
 defconfig = "miro_defconfig"
+archives = [
+  "build-corecrypto-14.py",
+  "build-corecrypto-14.py --namespace",
+  "build-libpthread-kernel.py",
+  "component:SoftwareAES",
+  "link-miro-kits.sh", "component:ShengUfs",
+    # The 21H461 ABI binder (pinned kernelcache sha, 176 binding pairs) has no 23F84
+  # counterpart: the fileset kernelcache is stripped and the source runtime binds
+  # to the loaded original class by name at run time instead.
+  # The 17 chain's verified-root probe bundle and verified virtio transport are built
+  # here from build/verified-root-os (prepare-ufs-policies.py + the 21H461 windows).
+  # 26 links the source storage archive, which carries verified_root.c itself.
+  "component:VirtioMmioBlock",
+  "component:RamBlock",
+  "build-miro-private.sh --kernelcache ../../../../ipsw/23F84/kernelcache.decompressed",
+]
+
+[kernel.prelink]
+tool = "kits/NativePrelink/emit_prelink.py"
+kernel = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf"
+kernelcache_sha256 = "f18b4df865405f2a287b84977d7aca745e056d656d9fc9df1662970ce2969de7"
+slide = "-0x1000000"
+early_security_init = "com.apple.driver.AppleMobileFileIntegrity=0xfffffff005ab4ae0"
+roots = [
+  "com.apple.iokit.IOStorageFamily", "com.apple.filesystems.apfs",
+  "com.apple.driver.AppleMobileFileIntegrity", "com.apple.kext.CoreTrust",
+  "com.apple.security.sandbox", "com.apple.driver.ApplePMGR",
+  "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+  "com.apple.iokit.IOSurface", "com.apple.iokit.IOMobileGraphicsFamily",
+  "com.apple.iokit.IOGPUFamily",
+  "com.apple.iokit.IOHIDFamily", "com.apple.iokit.IOHIDEventDriver",
+]
 
 [payload]
+skip_setup_tool = "scripts/seed-data-skip-setup.py"
+skip_setup_args = ["--no-auto-dim"]
 volume = "MIROESP"
-timeout = 5
-kernel_args = [
-  "-v", "serial=0", "debug=0x14e", "cpus=4", "kt_fixed_zones=240",
-  "sheng-smp=1", "sheng-smp-gic=1", "armcpu-self-ipi=1", "sheng-pmgr=2",
-  "native-source-storage=1", "native-ufs-root=1", "native-ufs-diagnostics=1",
-  "sheng-data-persist=2", "offline-apfs-load=1", "sheng-vsync=60",
-  "sheng-fb-pitch=5760", "sheng-fb-geometry=1440x3200", "sheng-fb-wide=1",
-  "miro-probe=1", "sheng-vsync-fixed=1", "sheng-vsync-force=1",
-  "offline-mobile-graphics-load=1", "offline-key-events=1", "sheng-aks=1",
-  "pagani-buttons=1", "pagani-touch=1", "pagani-panel=1", "miro-gpu=1",
-  "pagani-gpu-pool=1024", "pagani-gpu-status=2", "pagani-gpu-irq=1",
-  "pagani-gpu-maxlevel=9", "pagani-cpufreq=2", "sheng-gpu-addon=1",
-  "sheng-phone-views=7", "sheng-fb-gpu=1", "sheng-fb-gpu-b3=1",
-  "sheng-fb-gpu-ms=200", "pagani-panel-dbg=6", "sheng-fb-curves=1",
-  "sheng-fb-softbl=1", "sheng-touch-bb=1", "pagani-wifi=3",
-  "pagani-wifi-delay=15000", "pagani-wifi-cesta=2", "panic_on_crash_disabled=1"
+size_mib = 160
+loader = "firmware"
+title = "REDMI K80 Pro (miro): XNU bring-up"
+dram_size = "0x80000000"
+timeout = 10
+kernel_args = ["pagani-gpu-perf=7", "pagani-gpu-dcvs=0", "pagani-gpu-maxlevel=9", "sheng-staged-apps=1", "offline-legacy-phase=4", "offline-legacy-register=1", "offline-legacy-validate=1", "sheng-data-persist=2", "pagani-wifi=6", "pagani-wifi-past-link=1", "offline-legacy-transfer=1", "offline-legacy-gop=1", "offline-legacy-pm=1", "offline-legacy-cpu-present=1", "cpus=4", "kt_fixed_zones=240", "-no_corpses", "sheng-smp=1", "sheng-smp-gic=1", "armcpu-self-ipi=1", "sheng-pmgr=2", "native-source-storage=1", "native-ufs-root=1", "native-ufs-diagnostics=1", "offline-apfs-load=1", "sheng-vsync=120", "sheng-fb-pitch=5760", "sheng-fb-geometry=1440x3200", "sheng-fb-wide=1", "sheng-vsync-fixed=1", "sheng-vsync-force=1", "offline-mobile-graphics-load=1", "offline-key-events=1", "sheng-aks=1", "pagani-buttons=1", "pagani-touch=1", "pagani-panel=1", "miro-gpu=1", "pagani-gpu-pool=1024", "pagani-gpu-irq=1", "pagani-cpufreq=0", "sheng-gpu-addon=1", "sheng-phone-views=7", "sheng-fb-gpu=3", "sheng-fb-gpu-b3=1", "sheng-fb-mode=2", "sheng-setup-repair=1", "sheng-touch-bb=1", "pwpage=8", "miro-wdog=180"]
+trust_cache_sha256 = ["7416ca4f8377146626bb284e2133c76bee6cb4e3ee0af5d648b186235a7323a7"]
+
+[payload.adt]
+ipad_identity = true
+unique_chip_id = "required"
+chip_id = "0x8011"
+packed_data_ramdisk = true
+owned_memory_size = "0x180000000"
+# OS IOMedia UUID confirmed by the mode 12 hardware report.
+root_match_volume_uuid = "04769D26-2CA0-4825-B443-E2E5F88300F2"
+
+persistent_data = true
+
+[bootimg]
+# This ABL loads init_boot's ramdisk even during fastboot boot.
+embed_payload = true
+
+# PKX110 primary and backup GPT read back on 2026-10-22: 64 GiB on LUN 0.
+# The output filename remains userdata-root.img; deployment targets unixnu only.
+[userdata]
+partition = "unixnu"
+first_lba = 55653120
+last_lba = 64041727
+lba_bytes = 4096
+windows = [
+  { name = "OS", component = "OS" },
+  { name = "SystemOS", component = "Cryptex1,SystemOS" },
 ]
+
+[firmware]
+config = "miro2"
+dsc = "Platforms/Xiaomi/miro2Pkg/miro2.dsc"
+fd = "Build/miro2Pkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
+submodules = [
+  "Binaries",
+  "Common/Mu",
+  "Common/Mu_OEM_Sample",
+]
+packages = [
+  "{uefi}",
+  "{uefi}/Platforms/Xiaomi",
+  "{tree}/package",
+  "{tree}/drivers/DarwinBoot",
+  "{edk2}",
+  "{uefi}/Common/Mu",
+  "{uefi}/Common/Mu_OEM_Sample",
+  "{uefi}/Silicon/Qualcomm",
+  "{uefi}/Silicon/Silicium",
+]
+
+[firmware.defines]
+DEVICE_MODEL = "miro2"
+ENABLE_SECUREBOOT = "1"
+MEMORY_PROTECTION = "TRUE"
+SHIP_MODE = "FALSE"
+BUILDID_STRING = "miro-xnu-bringup-20261030"
+
+[device_tree]
+source = "device:dts/miro.dts"
+include_dirs = ["soc:dts"]
+
+[adt.chosen.u32]
+# 3 with a phone artwork: the panel is 1440x3200, so a 1242x2688 canvas (414x896 pt) lands within three per cent of the
+# panel's aspect instead of the pad canvas' sixty-seven. 2 is what the iPad identity needs; the two move together.
+display-scale = 3
+display-rotation = 0
+# The AKS offline fixture (NativeKeyStoreEvents, gated by sheng-aks=1) publishes its
+# AppleKeyStore service only when /chosen/ephemeral-storage is 1.  persistent_data above
+# makes the generator omit that guard, but the persistent window has never been
+# formatted, so keybagd finds no systembag.kb, exits, and takes AppleKeyStore with it.
+# The fixture answers state queries only: no key, no keybag, nothing protected.
+ephemeral-storage = 1
+
+# 21H461 userspace compatibility, applied by cs_text_fixup_page() once the page has passed
+# code-signature validation (the four fixes UniXNU-sheng recorded and the 13T port ships):
+#   dyld_shared_cache_arm64.15+0x421e8bc  AttentionAwareness class init otherwise waits on Siri's init lock -> return
+#   dyld_shared_cache_arm64.13+0x1b05bec  PosterBoard takes the real unencrypted Data permissions without a
+#   dyld_shared_cache_arm64.13+0x1b05b08  data-protection attribute (mov w4,#2 -> mov w4,#1 at both sites)
+#   BTAudioHALPlugin+0x38bec              no Bluetooth backend: decline instead of reconnecting in a busy loop
+[adt.chosen.strings]
+text-fixups = [
+  "dyld_shared_cache_arm64.15,421e8bc,28ad1bb0008544f9,c0035fd6008544f9",
+  "dyld_shared_cache_arm64.13,1b05bec,44008052,24008052",
+  "dyld_shared_cache_arm64.13,1b05b08,44008052,24008052",
+  "BTAudioHALPlugin,38bec,ffc300d1f44f01a9,000080d2c0035fd6",
+]
+
+[adt.defaults.u32]
+sleep-disabled = 1
+
+# Phone identity. The OS profile names an iPad (iPad7,1 / J120 / pad / 2732 / scale 2), and that is why the compositor
+# draws a 1024x1366 @2x canvas - 2048x2732, the 3:4 the kernel log shows - which then has to be smeared over this 9:20
+# panel: the 1.67x vertical stretch and the pad-shaped UI both come from here.
+#
+# The artwork keys alone were not enough: with idiom=phone the canvas changed (the log's frame went from 2048x2732 to
+# the phone canvas) while the layout stayed pad-shaped, because UIKit decides the idiom from the device, not from the
+# artwork - /root/model said iPad7,1. So the device name and target-type are phones too.
+#
+# 15 Pro Max identity, for the Dynamic Island. On 17.x the island is a MobileGestalt/artwork decision, not a hardware
+# one: the subtype alone switches SpringBoard's top-of-screen UI into the island form (DynamicCow's finding on 16.x was
+# exactly this - write ArtworkDeviceSubType and the notch animation, Live Activities and PiP lay out as an island).
+# The subtype is the *native pixel height* of the artwork and must be one this OS build knows: 17.7.11 shipped before
+# the 16 Pro, so 2622 and 2868 are not in its artwork tables and an unknown height falls back to the previous canvas
+# (that is the "nothing changed" result). 2796 is the 15 Pro Max / 14 Pro Max panel: 1290x2796, 430x932 pt at 3x, which
+# this board's 1206x2622 panel has to take as a 6.5% downscale. 2556 (14 Pro, 393x852) is the alternative if 430 pt
+# turns out too wide for the keyboard's width table.
+# Model/target-type carry the 15 Pro Max so hw.product and MobileGestalt's DeviceClassNumber answer as an iPhone.
+# compatible stays J120AP: it is the board name the audio routing database is keyed on, and the 13T port found
+# product-id and compatible can stay while the idiom flips.
+[adt.root.string]
+model = "iPhone16,2"
+target-type = "D84AP"
+
+[adt.product.string]
+model = "xiaomi,miro"
+product-name = "iPhone 15 Pro Max"
+product-description = "iPhone 15 Pro Max"
+artwork-device-idiom = "phone"
+
+[adt.product.u32]
+thin-bezel = 1
+artwork-device-subtype = 2796
+artwork-scale-factor = 3
+
+[adt.buttons.string]
+compatible = "buttons"
+device_type = "buttons"
+
+[adt.buttons.strings]
+button-names = ["hold", "voldown", "volup"]
+
+[adt.buttons.u32]
+home-button-type = 2
