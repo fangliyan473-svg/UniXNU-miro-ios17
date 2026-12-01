@@ -3039,7 +3039,7 @@ wifi 行数: 620
 ## 六十一、2026-11-28 13:25–13:50：关联测试准备 + 扫描偶发停摆（goal 第 12 轮）
 
 ### 用户提供 Wi-Fi 凭据
-- SSID: ZTE-KbNNKc-5G, 密码: FLY88888888（已用于自动关联测试）
+- SSID: ZTE-KbNNKc-5G, 密码: <redacted-wifi-password>（已用于自动关联测试）
 
 ### 新代码
 - N986：启动参数 pagani-wifi-ssid / pagani-wifi-pkey；主循环在 nw_wifi_stats.scans>0 后调用
@@ -3069,7 +3069,7 @@ wifi 行数: 620
   下一个候选方向：PCIe/MHI 链路或射频电源的随机状态；或实现“同一次 boot 内固件重载重试”。
 
 ### 用户侧
-- 已获得 WiFi 凭据 ZTE-KbNNKc-5G / FLY88888888（用于自动关联测试）。
+- 已获得 WiFi 凭据 ZTE-KbNNKc-5G / <redacted-wifi-password>（用于自动关联测试）。
 ## 六十三、2026-11-28 14:10–14:35：扫描成功轮出现，但 5GHz SSID 不在扫描列表；N989/N990 定向扫描（goal 第 14–15 轮）
 
 ### 关键结果
@@ -3107,7 +3107,7 @@ wifi 行数: 620
   1 轮全频段对照、1 轮 5G 无间隔对照；每轮都带 SSID/ssid2/密码 + 定向扫描 + 100s 复位。
 ## 六十五、2026-11-28 14:30：用户确认 2.4G SSID = ZTE-KbNNKc（goal 第 17 轮）
 
-- 2.4G SSID 确认为 `ZTE-KbNNKc`（与之前猜的一致），5G 为 `ZTE-KbNNKc-5G`，密码 FLY88888888。
+- 2.4G SSID 确认为 `ZTE-KbNNKc`（与之前猜的一致），5G 为 `ZTE-KbNNKc-5G`，密码 <redacted-wifi-password>。
 - 调整批次顺序：run_band4_first.sh 先跑 4 轮 2.4G 单频段扫描 + 定向关联（N990 用 ssid2 匹配），
   再跑 4 轮 5G 单频段 + 2 轮无间隔对照；每轮 100s、wmisleep=50、带 wdog/livetest。
 - 手机目前仍不在 USB 上（无 adb/USB 设备），批次在等 adb（最多 6 小时），接上即自动开始。
@@ -4735,7 +4735,7 @@ miro 的 WCN7850 新固件（amss20.bin 6,930,496 B）对 MHI 通道使能存在
   `peach: qmi qdss trace configuration done`；
 - 结论：**这个固件的 QMI 流程需要 QDSS trace 配置请求**，跳过它会让 bring-up 卡死；
 - 修正：恢复 `pagani-wifi-qdss=1`，改为删掉 `pagani-wifi-ssid2`（回退 SSID）腾空间；
-  新 boot-args = `… pwrf=420 pagani-wifi-legacy=0 pagani-wifi-qdss=1 pagani-wifi-scanband=5 pagani-wifi-ssid=ZTE-KbNNKc-5G pagani-wifi-pkey=FLY88888888`。
+  新 boot-args = `… pwrf=420 pagani-wifi-legacy=0 pagani-wifi-qdss=1 pagani-wifi-scanband=5 pagani-wifi-ssid=ZTE-KbNNKc-5G pagani-wifi-pkey=<redacted-wifi-password>`。
 
 ## 一百六十四、2026-12-01 13:1x–14:1x：5GHz 强制测试（无 AP）与 2.4GHz 复测（未遇上 join 轮）
 

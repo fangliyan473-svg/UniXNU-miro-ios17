@@ -1,0 +1,58 @@
+# Read-only owner-verified root for iPadOS 26 (arm64e, xnu-12377).
+#
+# Same shape as miro_defconfig, minus the two 17-only force_load archives that have no 26
+# counterpart: the verified-root *probe* archive (built from the 21H461 policy windows) and the
+# verified virtio bundle. For 26 the source storage archive carries verified_root.c itself and
+# the root policies come from scripts/policies/ipados-26.5.2-23F84.
+CONFIG_XNU_BUILD_ARCHIVES=y
+# A fileset boot replaces com.apple.kernel inside the 23F84 collection: the native image
+# must carry chained fixups and split-segment records (XnuPrelink fileset layout).
+CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y
+CONFIG_XNU_SOURCE_PTHREAD=y
+CONFIG_XNU_ARM_DT_PLATFORM=y
+CONFIG_XNU_ARMCPU=y
+CONFIG_XNU_NATIVE_ARCH_TIMER=y
+# SM8750 copyio must temporarily clear PAN when accessing user pages.
+CONFIG_XNU_NATIVE_PAN=y
+# The BCM2837 panic buffer address is not mapped on this device.
+CONFIG_XNU_DT_PANIC_REGION=y
+# CONFIG_XNU_ARMVIRT_PLATFORM is not set
+# The UFS transport is the source storage archive below (drivers/NativeUfs + package glue).
+CONFIG_XNU_NATIVE_UFS=y
+CONFIG_XNU_SOURCE_STORAGE=y
+# libSoftwareAES subclasses the original IOAESAccelerator class, which only exists after the
+# 17 prelinked kexts; 26 has no equivalent binding yet.
+# CONFIG_XNU_NATIVE_AES is not set
+# owner-root chain: SystemOS union for dyld (/usr/lib)
+CONFIG_XNU_TRUST_CACHE_RUNTIME=y
+CONFIG_XNU_NATIVE_CS_HASH_CACHE=y
+# The PMGR driver builder audits the 21H461 kernelcache for original ABI addresses.
+# CONFIG_XNU_SHENG_PMGR is not set
+# The Data disk class (NativeRamBlock) is linked from the source storage archive; the separate
+# archive knob additionally requires the 17 NativeAES prelink closure.
+# CONFIG_XNU_NATIVE_RAM_BLOCK is not set
+# OWNER_DATA_VOLUME_UUID is set from the actual RAM seed before the build.
+# CONFIG_XNU_NATIVE_ADRENO is not set
+# The legacy display builder refuses arm64e/26 (iOS 17 original ABI addresses).
+# CONFIG_XNU_NATIVE_LEGACY_DISPLAY is not set
+CONFIG_XNU_BOOT_PROGRESS=y
+CONFIG_XNU_EARLY_BOOT_PROGRESS=y
+
+# Use the retained community archive names; official components keep their own defaults.
+# CONFIG_XNU_SOURCE_MOCKFS is not set
+
+# owner-verified root chain (real RSA-3072 policies, SystemOS union)
+CONFIG_XNU_SOURCE_CORECRYPTO14=y
+CONFIG_XNU_CRYPTO_BOOTSTRAP="source"
+# The source storage runtime authenticates the root window; the 17 probe archive is not built.
+# CONFIG_XNU_VERIFIED_ROOT_PROBE is not set
+CONFIG_XNU_OWNER_ROOT_AUDIT=y
+CONFIG_XNU_OWNER_ROOT_TRUST=y
+CONFIG_XNU_OWNER_CACHE_MOUNT=y
+CONFIG_XNU_OWNER_CACHE_STARTUP=y
+CONFIG_XNU_OWNER_BOOT_MANIFEST=y
+CONFIG_XNU_OWNER_UNION_SYSTEMOS=y
+CONFIG_XNU_OWNER_CRYPTEX_FILES=n
+CONFIG_XNU_OWNER_DATA_MOUNT=y
+CONFIG_XNU_OWNER_DATA_VOLUME_UUID="3F48B01C-D101-497B-8B44-FCBFF33866DD"
+CONFIG_XNU_NATIVE_UFS_ARCHIVE="{tree}/build/sheng-ufs/libShengUfs.a"

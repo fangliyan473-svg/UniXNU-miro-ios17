@@ -1,0 +1,5 @@
+# Macros miroboard's drivers/NativeUfs expects; the source storage builder appends them to every
+# compile command. Keep the quotes: the macro must expand to a string literal.
+-DNATIVE_UFS_SM8750=1
+-DUFS_ROOT_PARTITION="unixnu"
+-DNATIVE_UFS_READ_ONLY=1
